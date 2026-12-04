@@ -80,12 +80,26 @@ var DistributeCmd = &cobra.Command{
 				continue
 			}
 
+			// A repo that doesn't exist yet can't have invitations. If the
+			// lookup fails, carry on as if nothing had expired.
+			expired := false
+			if exists {
+				expired, err = hasExpiredInvite(client, org, repoName, student.GitHub)
+				if err != nil {
+					fmt.Printf("warning: failed to list invitations for %s: %v\n", repoName, err)
+				}
+			}
+
 			if distributeDryRun {
 				if exists {
 					fmt.Printf("# %s/%s already exists, skipping creation\n", org, repoName)
 				} else {
 					fmt.Printf("gh api -X POST /repos/%s/%s/generate -f owner=%s -f name=%s -f private=true\n",
 						templateOwner, templateName, org, repoName)
+				}
+				if expired {
+					fmt.Println(expiredInviteWarning(student.GitHub, org, repoName))
+					continue
 				}
 				fmt.Printf("gh api -X PUT /repos/%s/%s/collaborators/%s -f permission=write\n",
 					org, repoName, student.GitHub)
@@ -108,6 +122,12 @@ var DistributeCmd = &cobra.Command{
 					continue
 				}
 				fmt.Printf("Created %s\n", createdRepo.FullName)
+			}
+
+			// Expired invites are only reported, so don't add the student again
+			if expired {
+				fmt.Println(expiredInviteWarning(student.GitHub, org, repoName))
+				continue
 			}
 
 			// Add student as outside collaborator with write access (idempotent,
@@ -166,6 +186,28 @@ func filterStudents(students []internal.Student, only string) ([]internal.Studen
 		}
 	}
 	return selected, unmatched
+}
+
+// hasExpiredInvite reports whether org/name has an expired invitation addressed
+// to username. Usernames are matched case-insensitively.
+func hasExpiredInvite(client *api.RESTClient, org, name, username string) (bool, error) {
+	var invites []struct {
+		Expired bool
+		Invitee struct{ Login string }
+	}
+	if err := client.Get(fmt.Sprintf("repos/%s/%s/invitations?per_page=100", org, name), &invites); err != nil {
+		return false, err
+	}
+	for _, inv := range invites {
+		if inv.Expired && strings.EqualFold(inv.Invitee.Login, username) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func expiredInviteWarning(username, org, name string) string {
+	return fmt.Sprintf("warning: invite for %s to %s/%s has expired", username, org, name)
 }
 
 func splitRepo(repo string) (string, string, error) {

@@ -1,10 +1,60 @@
 package cmd
 
 import (
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/sunjae0802/gh-assgn-dist/internal"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestHasExpiredInvite(t *testing.T) {
+	client, err := api.NewRESTClient(api.ClientOptions{
+		Host:      "github.com",
+		AuthToken: "test",
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path != "/repos/org/repo/invitations" {
+				t.Errorf("unexpected path %q", r.URL.Path)
+			}
+			body := `[{"expired":false,"invitee":{"login":"alice"}},
+				{"expired":true,"invitee":{"login":"Bob"}}]`
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(body)),
+				Request:    r,
+			}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		username string
+		want     bool
+	}{
+		{username: "alice", want: false},
+		{username: "bob", want: true},
+		{username: "carol", want: false},
+	}
+
+	for _, tt := range tests {
+		got, err := hasExpiredInvite(client, "org", "repo", tt.username)
+		if err != nil {
+			t.Fatalf("hasExpiredInvite(%q): %v", tt.username, err)
+		}
+		if got != tt.want {
+			t.Errorf("hasExpiredInvite(%q) = %v, want %v", tt.username, got, tt.want)
+		}
+	}
+}
 
 func TestSplitRepo(t *testing.T) {
 	tests := []struct {

@@ -41,7 +41,7 @@ All GitHub operations go through `gh api`. Reference: https://cli.github.com/man
 
 Key behaviors:
 - `create`: read and validate the roster (must exist, must list a student), verify org exists + user has admin access via `gh api`, then write the classroom file and report the student count
-- `distribute`: verify template repo exists, then create per-student repos and add each student as outside collaborator with `write` role; safe to re-run — skips repos that already exist, still (re-)adds the collaborator
+- `distribute`: verify template repo exists, then create per-student repos and add each student as outside collaborator with `write` role; safe to re-run — skips repos that already exist, still (re-)adds the collaborator, except where their invite has expired, which is only reported (no re-invite)
 - `clone`: clone repos if missing, pull if they already exist
 
 ## Notes

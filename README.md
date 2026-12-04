@@ -89,6 +89,9 @@ with `write` access.
 still (re-)added, so re-running also repairs any invite that failed on a prior run and picks up
 students who don't have a repo yet.
 
+**Expired invites**: if a student's invite to an existing repo has expired, `distribute` prints a
+warning naming the student and repo. It does not re-invite them.
+
     $ gh assgn-dist distribute --template OWNER/REPO ASSGN
 
 Arguments:
