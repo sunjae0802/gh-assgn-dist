@@ -89,8 +89,11 @@ with `write` access.
 still (re-)added, so re-running also repairs any invite that failed on a prior run and picks up
 students who don't have a repo yet.
 
-**Expired invites**: if a student's invite to an existing repo has expired, `distribute` prints a
-warning naming the student and repo. It does not re-invite them.
+**Status report**: `distribute` prints one line per student, such as
+`Jane Austen (jaustenatwit): invite pending`. The status is `has access`, `invite pending`,
+`invite expired`, or `invite sent`, preceded by `repo created,` for a new repo. Expired invites are
+only reported; the student is not re-invited. Pending and expired invites are followed by a link to
+the repo's access settings (`https://github.com/ORG/REPO/settings/access`).
 
     $ gh assgn-dist distribute --template OWNER/REPO ASSGN
 
@@ -102,7 +105,8 @@ Arguments:
   `--only alice,bob`); everyone else in the roster is skipped. Matching is case-insensitive, and a
   username that isn't in the roster is reported as a warning — if none of them match, the command
   stops without making changes. Omit it to distribute to everyone.
-- `--dry-run` prints the `gh api` commands instead of running them.
+- `--dry-run` prints the `gh api` commands instead of running them, with each student's current
+  status as a comment.
 
 ### Clone or update student repos
 

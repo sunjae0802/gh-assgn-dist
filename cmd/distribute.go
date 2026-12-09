@@ -73,42 +73,25 @@ var DistributeCmd = &cobra.Command{
 		for _, student := range students {
 			repoName := internal.RepoName(c.Name, assgn, student.GitHub)
 			org := c.Org
+			label := studentLabel(student)
 
 			exists, err := repoExists(client, org, repoName)
 			if err != nil {
-				fmt.Printf("warning: failed to check if repo %s exists: %v\n", repoName, err)
+				fmt.Printf("%s: failed to check if repo %s exists: %v\n", label, repoName, err)
 				continue
 			}
 
-			// A repo that doesn't exist yet can't have invitations. If the
-			// lookup fails, carry on as if nothing had expired.
-			expired := false
-			if exists {
-				expired, err = hasExpiredInvite(client, org, repoName, student.GitHub)
-				if err != nil {
-					fmt.Printf("warning: failed to list invitations for %s: %v\n", repoName, err)
-				}
-			}
-
-			if distributeDryRun {
-				if exists {
-					fmt.Printf("# %s/%s already exists, skipping creation\n", org, repoName)
-				} else {
-					fmt.Printf("gh api -X POST /repos/%s/%s/generate -f owner=%s -f name=%s -f private=true\n",
-						templateOwner, templateName, org, repoName)
-				}
-				if expired {
-					fmt.Println(expiredInviteWarning(student.GitHub, org, repoName))
-					continue
-				}
+			if !exists && distributeDryRun {
+				fmt.Printf("# %s: no repo yet\n", label)
+				fmt.Printf("gh api -X POST /repos/%s/%s/generate -f owner=%s -f name=%s -f private=true\n",
+					templateOwner, templateName, org, repoName)
 				fmt.Printf("gh api -X PUT /repos/%s/%s/collaborators/%s -f permission=write\n",
 					org, repoName, student.GitHub)
 				continue
 			}
 
-			if exists {
-				fmt.Printf("%s already exists, skipping creation\n", repoName)
-			} else {
+			created := ""
+			if !exists {
 				// Create repo from template
 				body := map[string]interface{}{
 					"owner":   org,
@@ -118,15 +101,30 @@ var DistributeCmd = &cobra.Command{
 				bodyBytes, _ := json.Marshal(body)
 				var createdRepo struct{ FullName string `json:"full_name"` }
 				if err := client.Post(fmt.Sprintf("repos/%s/%s/generate", templateOwner, templateName), bytes.NewReader(bodyBytes), &createdRepo); err != nil {
-					fmt.Printf("warning: failed to create repo %s: %v\n", repoName, err)
+					fmt.Printf("%s: failed to create repo %s: %v\n", label, repoName, err)
 					continue
 				}
-				fmt.Printf("Created %s\n", createdRepo.FullName)
+				created = "repo created, "
 			}
 
-			// Expired invites are only reported, so don't add the student again
-			if expired {
-				fmt.Println(expiredInviteWarning(student.GitHub, org, repoName))
+			// Look up access before adding, since the add changes it
+			state, err := accessState(client, org, repoName, student.GitHub)
+			if err != nil {
+				fmt.Printf("warning: failed to check access to %s: %v\n", repoName, err)
+			}
+
+			if distributeDryRun {
+				fmt.Printf("# %s: %s\n", label, describeState(state, org, repoName))
+				// Expired invites are only reported, so don't add the student again
+				if state != stateExpired {
+					fmt.Printf("gh api -X PUT /repos/%s/%s/collaborators/%s -f permission=write\n",
+						org, repoName, student.GitHub)
+				}
+				continue
+			}
+
+			if state == stateExpired {
+				fmt.Printf("%s: %s%s\n", label, created, describeState(state, org, repoName))
 				continue
 			}
 
@@ -136,10 +134,13 @@ var DistributeCmd = &cobra.Command{
 			collabBytes, _ := json.Marshal(collabBody)
 			var collabResp struct{}
 			if err := client.Put(fmt.Sprintf("repos/%s/%s/collaborators/%s", org, repoName, student.GitHub), bytes.NewReader(collabBytes), &collabResp); err != nil {
-				fmt.Printf("warning: failed to add collaborator %s to %s: %v\n", student.GitHub, repoName, err)
-			} else {
-				fmt.Printf("Added %s as collaborator on %s\n", student.GitHub, repoName)
+				fmt.Printf("%s: %sfailed to add as collaborator: %v\n", label, created, err)
+				continue
 			}
+			if state == stateNone {
+				state = "invite sent"
+			}
+			fmt.Printf("%s: %s%s\n", label, created, describeState(state, org, repoName))
 		}
 
 		return nil
@@ -188,26 +189,63 @@ func filterStudents(students []internal.Student, only string) ([]internal.Studen
 	return selected, unmatched
 }
 
-// hasExpiredInvite reports whether org/name has an expired invitation addressed
-// to username. Usernames are matched case-insensitively.
-func hasExpiredInvite(client *api.RESTClient, org, name, username string) (bool, error) {
+// A student's access to their repo, worded as it is printed.
+const (
+	stateAccess  = "has access"
+	statePending = "invite pending"
+	stateExpired = "invite expired"
+	stateNone    = "not invited"
+	stateUnknown = "access unknown"
+)
+
+// accessState reports username's access to org/name. An unaccepted invitation
+// is checked first; usernames are matched case-insensitively.
+func accessState(client *api.RESTClient, org, name, username string) (string, error) {
 	var invites []struct {
 		Expired bool
 		Invitee struct{ Login string }
 	}
 	if err := client.Get(fmt.Sprintf("repos/%s/%s/invitations?per_page=100", org, name), &invites); err != nil {
-		return false, err
+		return stateUnknown, err
 	}
 	for _, inv := range invites {
-		if inv.Expired && strings.EqualFold(inv.Invitee.Login, username) {
-			return true, nil
+		if !strings.EqualFold(inv.Invitee.Login, username) {
+			continue
 		}
+		if inv.Expired {
+			return stateExpired, nil
+		}
+		return statePending, nil
 	}
-	return false, nil
+
+	// 204 means username is a collaborator, 404 means they are not
+	err := client.Get(fmt.Sprintf("repos/%s/%s/collaborators/%s", org, name, username), nil)
+	if err == nil {
+		return stateAccess, nil
+	}
+	var httpErr *api.HTTPError
+	if errors.As(err, &httpErr) && httpErr.StatusCode == 404 {
+		return stateNone, nil
+	}
+	return stateUnknown, err
 }
 
-func expiredInviteWarning(username, org, name string) string {
-	return fmt.Sprintf("warning: invite for %s to %s/%s has expired", username, org, name)
+// describeState adds a link to the repo's access settings to the states where
+// an invite is still unaccepted, so it can be managed from there.
+func describeState(state, org, name string) string {
+	if state != statePending && state != stateExpired {
+		return state
+	}
+	return fmt.Sprintf("%s https://github.com/%s/%s/settings/access", state, org, name)
+}
+
+// studentLabel names a student in output, falling back to the username when
+// the roster has no name.
+func studentLabel(s internal.Student) string {
+	if s.Name == "" {
+		return s.GitHub
+	}
+	return fmt.Sprintf("%s (%s)", s.Name, s.GitHub)
 }
 
 func splitRepo(repo string) (string, string, error) {

@@ -14,18 +14,24 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestHasExpiredInvite(t *testing.T) {
+func TestAccessState(t *testing.T) {
 	client, err := api.NewRESTClient(api.ClientOptions{
 		Host:      "github.com",
 		AuthToken: "test",
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-			if r.URL.Path != "/repos/org/repo/invitations" {
-				t.Errorf("unexpected path %q", r.URL.Path)
+			status, body := http.StatusNotFound, `{"message":"Not Found"}`
+			switch r.URL.Path {
+			case "/repos/org/repo/invitations":
+				status = http.StatusOK
+				body = `[{"expired":false,"invitee":{"login":"alice"}},
+					{"expired":true,"invitee":{"login":"Bob"}}]`
+			case "/repos/org/repo/collaborators/carol":
+				status, body = http.StatusNoContent, ""
+			case "/repos/org/repo/collaborators/erin":
+				status, body = http.StatusInternalServerError, `{"message":"boom"}`
 			}
-			body := `[{"expired":false,"invitee":{"login":"alice"}},
-				{"expired":true,"invitee":{"login":"Bob"}}]`
 			return &http.Response{
-				StatusCode: http.StatusOK,
+				StatusCode: status,
 				Header:     http.Header{"Content-Type": []string{"application/json"}},
 				Body:       io.NopCloser(strings.NewReader(body)),
 				Request:    r,
@@ -38,21 +44,50 @@ func TestHasExpiredInvite(t *testing.T) {
 
 	tests := []struct {
 		username string
-		want     bool
+		want     string
+		wantErr  bool
 	}{
-		{username: "alice", want: false},
-		{username: "bob", want: true},
-		{username: "carol", want: false},
+		{username: "alice", want: statePending},
+		{username: "bob", want: stateExpired},
+		{username: "carol", want: stateAccess},
+		{username: "dave", want: stateNone},
+		{username: "erin", want: stateUnknown, wantErr: true},
 	}
 
 	for _, tt := range tests {
-		got, err := hasExpiredInvite(client, "org", "repo", tt.username)
-		if err != nil {
-			t.Fatalf("hasExpiredInvite(%q): %v", tt.username, err)
+		got, err := accessState(client, "org", "repo", tt.username)
+		if (err != nil) != tt.wantErr {
+			t.Errorf("accessState(%q) error = %v, wantErr %v", tt.username, err, tt.wantErr)
 		}
 		if got != tt.want {
-			t.Errorf("hasExpiredInvite(%q) = %v, want %v", tt.username, got, tt.want)
+			t.Errorf("accessState(%q) = %q, want %q", tt.username, got, tt.want)
 		}
+	}
+}
+
+func TestDescribeState(t *testing.T) {
+	const url = " https://github.com/org/repo/settings/access"
+	tests := map[string]string{
+		statePending: statePending + url,
+		stateExpired: stateExpired + url,
+		stateAccess:  stateAccess,
+		stateNone:    stateNone,
+		stateUnknown: stateUnknown,
+	}
+
+	for state, want := range tests {
+		if got := describeState(state, "org", "repo"); got != want {
+			t.Errorf("describeState(%q) = %q, want %q", state, got, want)
+		}
+	}
+}
+
+func TestStudentLabel(t *testing.T) {
+	if got := studentLabel(internal.Student{Name: "Alice", GitHub: "alice"}); got != "Alice (alice)" {
+		t.Errorf("with name: got %q", got)
+	}
+	if got := studentLabel(internal.Student{GitHub: "alice"}); got != "alice" {
+		t.Errorf("without name: got %q", got)
 	}
 }
 
