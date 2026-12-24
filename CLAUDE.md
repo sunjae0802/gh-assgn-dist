@@ -33,6 +33,9 @@ assgn-dist distribute --template REPO --classroom CLASSROOM.yaml ASSGN
 
 # Clone or update student repos for an assignment (into ASSGN/CLASSROOM-ASSGN-USERNAME)
 assgn-dist clone ASSGN
+
+# Archive the student repos for an assignment (read-only; skips repos that are missing or already archived)
+assgn-dist archive ASSGN
 ```
 
 ## GitHub API Usage
@@ -43,11 +46,12 @@ Key behaviors:
 - `create`: read and validate the roster (must exist, must list a student), verify org exists + user has admin access via `gh api`, then write the classroom file and report the student count
 - `distribute`: verify template repo exists, then create per-student repos and add each student as outside collaborator with `write` role; safe to re-run — skips repos that already exist, still (re-)adds the collaborator, except where their invite has expired, which is only reported (no re-invite). Prints one line per student with their name and status, plus a link to the repo's access settings for pending and expired invites
 - `clone`: clone repos if missing, pull if they already exist
+- `archive`: for each student in the roster, `PATCH` the repo with `archived=true`; skips repos that are missing or already archived, and prints one line per student with their name and status
 
 ## Notes
 
 - Withdrawn students remain in the roster file
-- The `--classroom` flag is optional for `create`, `distribute`, and `clone`; defaults to `classroom.yaml`. `create` writes it, the others read it
+- The `--classroom` flag is optional for `create`, `distribute`, `clone`, and `archive`; defaults to `classroom.yaml`. `create` writes it, the others read it
 - `create` takes no positional argument; the classroom name comes from the required `--name` flag
 - The `--roster` flag on `create` is optional and defaults to `roster.csv`; the resolved path is
   stored in the classroom file, which is what `distribute` and `clone` read. `create` reads the
@@ -58,6 +62,6 @@ Key behaviors:
 - The `--only` flag on `distribute` takes a comma-separated list of GitHub usernames and skips every
   other student; matching is case-insensitive, and omitting it distributes to the whole roster
 - The `--dry-run` flag makes no changes: `distribute` prints the `gh api` commands it would run,
-  `clone` prints the `gh repo clone` / `git pull` commands, and `create` verifies the org then
+  `clone` prints the `gh repo clone` / `git pull` commands, `archive` prints the `PATCH` commands, and `create` verifies the org then
   prints what it would write. Read-only verification still runs in all three, so a dry run needs
   working `gh` auth

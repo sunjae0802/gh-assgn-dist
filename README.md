@@ -127,6 +127,22 @@ Arguments:
 - `--classroom` defaults to `classroom.yaml` if omitted.
 - `--dry-run` prints the `gh repo clone` / `git pull` commands instead of running them.
 
+### Archive an assignment
+
+Archives each student's repo for an assignment, which makes it read-only for everyone. Repos that
+are already archived or don't exist are reported and left alone. Archiving can be undone from a
+repo's settings page.
+
+    $ gh assgn-dist archive ASSGN
+
+Prints one line per student, such as `Jane Austen (jaustenatwit): archived`.
+
+Arguments:
+
+- `--classroom` defaults to `classroom.yaml` if omitted.
+- `--dry-run` prints the `gh api` commands instead of running them, and reports `would archive` for
+  each repo it would change.
+
 ## Example
 
 ```bash
@@ -165,6 +181,7 @@ main.go                  # cobra root command
 cmd/create.go            # `create` subcommand
 cmd/distribute.go        # `distribute` subcommand
 cmd/clone.go             # `clone` subcommand
+cmd/archive.go           # `archive` subcommand
 internal/classroom.go    # classroom.yaml read/write
 internal/roster.go       # CSV roster parsing
 ```
