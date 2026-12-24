@@ -45,9 +45,9 @@ var StatusCmd = &cobra.Command{
 		for _, student := range students {
 			repoName := internal.RepoName(c.Name, assgn, student.GitHub)
 
-			// One block per student: the username, then the details indented
-			// beneath it, then a blank line
-			fmt.Printf("%s:\n", student.GitHub)
+			// One block per student: their name and username, then the details
+			// indented beneath it, then a blank line
+			fmt.Printf("%s:\n", studentLabel(student))
 			s, err := repoCommits(client, c.Org, repoName)
 			if err != nil {
 				fmt.Printf("    failed to read %s: %v\n\n", repoName, err)

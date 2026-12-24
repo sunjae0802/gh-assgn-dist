@@ -42,6 +42,7 @@ var CloneCmd = &cobra.Command{
 		for _, student := range students {
 			repoName := internal.RepoName(c.Name, assgn, student.GitHub)
 			localDir := filepath.Join(assgn, repoName)
+			label := studentLabel(student)
 
 			_, statErr := os.Stat(localDir)
 			missing := os.IsNotExist(statErr)
@@ -56,16 +57,16 @@ var CloneCmd = &cobra.Command{
 			}
 
 			if missing {
-				fmt.Printf("Cloning %s/%s...\n", c.Org, repoName)
+				fmt.Printf("%s: cloning %s/%s...\n", label, c.Org, repoName)
 				out, err := exec.Command("gh", "repo", "clone", fmt.Sprintf("%s/%s", c.Org, repoName), localDir).CombinedOutput()
 				if err != nil {
-					fmt.Println(cloneWarning(c.Org, repoName, out))
+					fmt.Printf("%s: %s\n", label, cloneWarning(c.Org, repoName, out))
 				}
 			} else {
-				fmt.Printf("Pulling %s...\n", repoName)
+				fmt.Printf("%s: pulling %s...\n", label, repoName)
 				out, err := exec.Command("git", "-C", localDir, "pull").CombinedOutput()
 				if err != nil {
-					fmt.Printf("warning: failed to pull %s: %v\n%s\n", repoName, err, out)
+					fmt.Printf("%s: failed to pull %s: %v\n%s\n", label, repoName, err, out)
 				}
 			}
 		}
@@ -74,12 +75,12 @@ var CloneCmd = &cobra.Command{
 	},
 }
 
-// cloneWarning turns gh's raw clone output into a short, friendly warning.
+// cloneWarning turns gh's raw clone output into a short, friendly message.
 func cloneWarning(org, repoName string, out []byte) string {
 	if strings.Contains(string(out), "Could not resolve to a Repository") {
-		return fmt.Sprintf("warning: repository `%s/%s` not found", org, repoName)
+		return fmt.Sprintf("repository `%s/%s` not found", org, repoName)
 	}
-	return fmt.Sprintf("warning: failed to clone %s/%s: %s", org, repoName, strings.TrimSpace(string(out)))
+	return fmt.Sprintf("failed to clone %s/%s: %s", org, repoName, strings.TrimSpace(string(out)))
 }
 
 func init() {

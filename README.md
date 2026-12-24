@@ -118,7 +118,9 @@ Arguments:
 ### Clone or update student repos
 
 Clones any repo that doesn't exist locally yet (into `ASSGN/CLASSROOM-ASSGN-USERNAME`); runs
-`git pull` on any that do.
+`git pull` on any that do. Each line starts with the student's `Name (username)`, or just the
+username when the roster has no name; `distribute`, `archive` and `status` label students the same
+way.
 
     $ gh assgn-dist clone ASSGN
 
@@ -136,13 +138,13 @@ of the latest one. Dates are in your local time zone. It only reads from GitHub.
 
 Prints a block per student, followed by an empty line:
 
-    jaustenatwit:
+    Jane Austen (jaustenatwit):
         5 commits, 2026-12-01 14:30 Fix the bug
 
-    jdoe11atwit:
+    John Doe (jdoe11atwit):
         1 commit, 2026-11-20 09:12 Initial commit
 
-    samleeatwit:
+    Sam Lee (samleeatwit):
         no repo
 
 The count covers the default branch and includes the commits that came with the template, so a repo
