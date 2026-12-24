@@ -33,7 +33,8 @@ gh extension install sunjae0802/gh-assgn-dist
 - **Classroom name** — set once with `--name` and stored in the classroom file; it is used as the
   prefix on every student repo this classroom creates. An example would be `witcomp1000-fall26`
 - **Classroom file** (`classroom.yaml` by default; override with `--classroom`) — created by this
-  extension, and contains the classroom name, GitHub org, and path to roster file. One file per
+  extension, and contains the classroom name, GitHub org, path to roster file, and an
+  `assignments` list that `distribute` adds to. One file per
   classroom, so a second class is a second file (for example `--classroom cs2.yaml`).
 - **Student repos** are named `github.com/ORG/CLASSROOM-ASSGN-USERNAME`. For example, if the ORG is
   `witcomp1000`, and classroom name is `witcomp1000-fall26`, assignment name is `a1`, and username
@@ -85,6 +86,10 @@ Verifies the template repo exists, then for each student in the roster (or just 
 `--only`) creates a private repo from the template and adds the student as an outside collaborator
 with `write` access.
 
+The first time an assignment is distributed, its name is added to the `assignments` list in the
+classroom file (rewriting the file, so comments in it are not kept). `--dry-run` leaves the file
+alone.
+
 **Safe to re-run**: if a student's repo already exists, creation is skipped, but the collaborator is
 still (re-)added, so re-running also repairs any invite that failed on a prior run and picks up
 students who don't have a repo yet.
@@ -100,6 +105,8 @@ the repo's access settings (`https://github.com/ORG/REPO/settings/access`).
 Arguments:
 
 - `--template` defaults to `ORG/ASSGN` (the classroom org and the assignment short name) if omitted.
+  The template must be in the classroom's org; a template owned by anyone else is rejected before
+  any GitHub call, so an assignment from the wrong class can't be handed out by accident.
 - `--classroom` defaults to `classroom.yaml` if omitted.
 - `--only` limits distribution to a comma-separated list of GitHub usernames (for example
   `--only alice,bob`); everyone else in the roster is skipped. Matching is case-insensitive, and a
@@ -134,11 +141,11 @@ Jane Austen,jausten@email.com,jaustenatwit
 $ gh assgn-dist create --name witcomp1000-fall26 --org witcomp1000
 Created classroom.yaml (3 students in roster.csv)
 
-# Distribute a1 using github.com/sunjae0802/cs1-a1 as template repo
-$ gh assgn-dist distribute --template sunjae0802/cs1-a1 a1
+# Distribute a1 using github.com/witcomp1000/cs1-a1 as template repo
+$ gh assgn-dist distribute --template witcomp1000/cs1-a1 a1
 
 # Distribute a1 to just one student (for example, a late add)
-$ gh assgn-dist distribute --template sunjae0802/cs1-a1 --only jdoe11atwit a1
+$ gh assgn-dist distribute --template witcomp1000/cs1-a1 --only jdoe11atwit a1
 
 # Clone a1
 $ gh assgn-dist clone a1

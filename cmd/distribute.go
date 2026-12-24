@@ -55,19 +55,39 @@ var DistributeCmd = &cobra.Command{
 			template = c.Org + "/" + assgn
 		}
 
+		// The template must live in the classroom's org, so a stray --template
+		// can't hand out another class's assignment
+		templateOwner, templateName, err := splitRepo(template)
+		if err != nil {
+			return err
+		}
+		if !strings.EqualFold(templateOwner, c.Org) {
+			return fmt.Errorf("template repo %q is not in the classroom's org %q", template, c.Org)
+		}
+
 		client, err := api.DefaultRESTClient()
 		if err != nil {
 			return err
 		}
 
 		// Verify template repo exists
-		templateOwner, templateName, err := splitRepo(template)
-		if err != nil {
-			return err
-		}
 		var templateRepo struct{ FullName string `json:"full_name"` }
 		if err := client.Get(fmt.Sprintf("repos/%s/%s", templateOwner, templateName), &templateRepo); err != nil {
 			return fmt.Errorf("template repo %q not found: %w", template, err)
+		}
+
+		// Record the assignment before creating anything, so a classroom file
+		// that can't be written stops the run instead of leaving repos behind
+		// that the file doesn't know about
+		if c.AddAssignment(assgn) {
+			if distributeDryRun {
+				fmt.Printf("# would add assignment %s to %s\n", assgn, classroomFile)
+			} else {
+				if err := internal.SaveClassroom(classroomFile, c); err != nil {
+					return fmt.Errorf("could not record assignment in %s: %w", classroomFile, err)
+				}
+				fmt.Printf("Added assignment %s to %s\n", assgn, classroomFile)
+			}
 		}
 
 		for _, student := range students {

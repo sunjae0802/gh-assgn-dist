@@ -15,6 +15,22 @@ type Classroom struct {
 	Name   string `yaml:"classroom"`
 	Org    string `yaml:"org"`
 	Roster string `yaml:"roster"`
+
+	// Assignments lists the assignments distributed so far, in the order they
+	// were first distributed.
+	Assignments []string `yaml:"assignments,omitempty"`
+}
+
+// AddAssignment records name in the assignments list. It reports whether the
+// list changed, which is false when name was already there.
+func (c *Classroom) AddAssignment(name string) bool {
+	for _, a := range c.Assignments {
+		if a == name {
+			return false
+		}
+	}
+	c.Assignments = append(c.Assignments, name)
+	return true
 }
 
 func LoadClassroom(path string) (*Classroom, error) {

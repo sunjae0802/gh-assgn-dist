@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Files
 
-- **Classroom file**: `classroom.yaml` by default (override with `--classroom`) — stores classroom name, GitHub org, and roster filename; one file per classroom
+- **Classroom file**: `classroom.yaml` by default (override with `--classroom`) — stores classroom name, GitHub org, roster filename, and the `assignments` list (names `distribute` has handed out, appended on first use; the file is rewritten, so comments are lost); one file per classroom
 - **Roster file**: CSV located by header, not by position — a `github` column is required (matched case-insensitively, so `GitHub`/`Github`/`github`), `name` and `email` are optional, and column order is free. Blank rows are skipped silently; a row with a name or email but no username is skipped with a warning citing its line. `LoadRoster` returns those warnings for the caller to print
 
 ### Repo naming convention
@@ -52,7 +52,9 @@ Key behaviors:
 - The `--roster` flag on `create` is optional and defaults to `roster.csv`; the resolved path is
   stored in the classroom file, which is what `distribute` and `clone` read. `create` reads the
   roster first, before any network call, so a bad path fails immediately
-- The `--template` flag defaults to `ORG/ASSGN` (classroom org + assignment short name) if omitted
+- The `--template` flag defaults to `ORG/ASSGN` (classroom org + assignment short name) if omitted.
+  The template's owner must match the classroom org (case-insensitive) or `distribute` fails before
+  any GitHub call
 - The `--only` flag on `distribute` takes a comma-separated list of GitHub usernames and skips every
   other student; matching is case-insensitive, and omitting it distributes to the whole roster
 - The `--dry-run` flag makes no changes: `distribute` prints the `gh api` commands it would run,
