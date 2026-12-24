@@ -127,6 +127,27 @@ Arguments:
 - `--classroom` defaults to `classroom.yaml` if omitted.
 - `--dry-run` prints the `gh repo clone` / `git pull` commands instead of running them.
 
+### Check on student progress
+
+Shows, for each student's repo for an assignment, how many commits it has and the message and date
+of the latest one. Dates are in your local time zone. It only reads from GitHub.
+
+    $ gh assgn-dist status ASSGN
+
+Prints one line per student:
+
+    Jane Austen (jaustenatwit): 5 commits, latest 2026-12-01 14:30 "Fix the bug"
+    John Doe (jdoe11atwit): 1 commit, latest 2026-11-20 09:12 "Initial commit"
+    Sam Lee (samleeatwit): no repo
+
+The count covers the default branch and includes the commits that came with the template, so a repo
+the student hasn't touched shows the template's commit count. A repo with no commits at all shows
+`no commits`.
+
+Arguments:
+
+- `--classroom` defaults to `classroom.yaml` if omitted.
+
 ### Archive an assignment
 
 Archives each student's repo for an assignment, which makes it read-only for everyone. Repos that
@@ -182,6 +203,7 @@ cmd/create.go            # `create` subcommand
 cmd/distribute.go        # `distribute` subcommand
 cmd/clone.go             # `clone` subcommand
 cmd/archive.go           # `archive` subcommand
+cmd/status.go            # `status` subcommand
 internal/classroom.go    # classroom.yaml read/write
 internal/roster.go       # CSV roster parsing
 ```

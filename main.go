@@ -25,6 +25,7 @@ func main() {
 	root.AddCommand(cmd.DistributeCmd)
 	root.AddCommand(cmd.CloneCmd)
 	root.AddCommand(cmd.ArchiveCmd)
+	root.AddCommand(cmd.StatusCmd)
 
 	// cobra prints the error to stderr itself; just set the exit status.
 	if err := root.Execute(); err != nil {

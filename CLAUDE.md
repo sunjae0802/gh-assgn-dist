@@ -36,6 +36,9 @@ assgn-dist clone ASSGN
 
 # Archive the student repos for an assignment (read-only; skips repos that are missing or already archived)
 assgn-dist archive ASSGN
+
+# Show commit count and latest commit (message, date) for each student's repo
+assgn-dist status ASSGN
 ```
 
 ## GitHub API Usage
@@ -46,12 +49,13 @@ Key behaviors:
 - `create`: read and validate the roster (must exist, must list a student), verify org exists + user has admin access via `gh api`, then write the classroom file and report the student count
 - `distribute`: verify template repo exists, then create per-student repos and add each student as outside collaborator with `write` role; safe to re-run — skips repos that already exist, still (re-)adds the collaborator, except where their invite has expired, which is only reported (no re-invite). Prints one line per student with their name and status, plus a link to the repo's access settings for pending and expired invites
 - `clone`: clone repos if missing, pull if they already exist
+- `status`: read-only; one GraphQL query per student repo for the default branch's commit count (template commits included) and latest commit headline and date; prints one line per student, `no repo` for missing repos
 - `archive`: for each student in the roster, `PATCH` the repo with `archived=true`; skips repos that are missing or already archived, and prints one line per student with their name and status
 
 ## Notes
 
 - Withdrawn students remain in the roster file
-- The `--classroom` flag is optional for `create`, `distribute`, `clone`, and `archive`; defaults to `classroom.yaml`. `create` writes it, the others read it
+- The `--classroom` flag is optional for `create`, `distribute`, `clone`, `archive`, and `status`; defaults to `classroom.yaml`. `create` writes it, the others read it
 - `create` takes no positional argument; the classroom name comes from the required `--name` flag
 - The `--roster` flag on `create` is optional and defaults to `roster.csv`; the resolved path is
   stored in the classroom file, which is what `distribute` and `clone` read. `create` reads the
