@@ -44,14 +44,16 @@ var StatusCmd = &cobra.Command{
 
 		for _, student := range students {
 			repoName := internal.RepoName(c.Name, assgn, student.GitHub)
-			label := studentLabel(student)
 
+			// One block per student: the username, then the details indented
+			// beneath it, then a blank line
+			fmt.Printf("%s:\n", student.GitHub)
 			s, err := repoCommits(client, c.Org, repoName)
 			if err != nil {
-				fmt.Printf("%s: failed to read %s: %v\n", label, repoName, err)
+				fmt.Printf("    failed to read %s: %v\n\n", repoName, err)
 				continue
 			}
-			fmt.Printf("%s: %s\n", label, formatCommits(s))
+			fmt.Printf("    %s\n\n", formatCommits(s))
 		}
 
 		return nil
@@ -121,8 +123,8 @@ func repoCommits(client *api.GraphQLClient, org, name string) (commitStatus, err
 	}, nil
 }
 
-// formatCommits renders a commitStatus as one line, with the date in the
-// local time zone.
+// formatCommits renders a commitStatus as the detail line of a student's
+// block, with the date in the local time zone.
 func formatCommits(s commitStatus) string {
 	switch {
 	case s.NoRepo:
@@ -135,7 +137,7 @@ func formatCommits(s commitStatus) string {
 	if s.Count == 1 {
 		noun = "commit"
 	}
-	return fmt.Sprintf("%d %s, latest %s %q", s.Count, noun,
+	return fmt.Sprintf("%d %s, %s %s", s.Count, noun,
 		s.Date.Local().Format("2006-01-02 15:04"), s.Headline)
 }
 

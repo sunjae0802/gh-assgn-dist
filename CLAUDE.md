@@ -49,7 +49,7 @@ Key behaviors:
 - `create`: read and validate the roster (must exist, must list a student), verify org exists + user has admin access via `gh api`, then write the classroom file and report the student count
 - `distribute`: verify template repo exists, then create per-student repos and add each student as outside collaborator with `write` role; safe to re-run — skips repos that already exist, still (re-)adds the collaborator, except where their invite has expired, which is only reported (no re-invite). Prints one line per student with their name and status, plus a link to the repo's access settings for pending and expired invites
 - `clone`: clone repos if missing, pull if they already exist
-- `status`: read-only; one GraphQL query per student repo for the default branch's commit count (template commits included) and latest commit headline and date; prints one line per student, `no repo` for missing repos
+- `status`: read-only; one GraphQL query per student repo for the default branch's commit count (template commits included) and latest commit headline and date; prints a block per student (the GitHub username, then an indented `N commits, DATE MESSAGE` line, then an empty line), `no repo` for missing repos
 - `archive`: for each student in the roster, `PATCH` the repo with `archived=true`; skips repos that are missing or already archived, and prints one line per student with their name and status
 
 ## Notes

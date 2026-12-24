@@ -78,9 +78,9 @@ func TestFormatCommits(t *testing.T) {
 		{name: "no repo", in: commitStatus{NoRepo: true}, want: "no repo"},
 		{name: "empty", in: commitStatus{}, want: "no commits"},
 		{name: "one", in: commitStatus{Count: 1, Headline: "Initial commit", Date: date},
-			want: `1 commit, latest ` + local + ` "Initial commit"`},
+			want: "1 commit, " + local + " Initial commit"},
 		{name: "many", in: commitStatus{Count: 7, Headline: "Fix the bug", Date: date},
-			want: `7 commits, latest ` + local + ` "Fix the bug"`},
+			want: "7 commits, " + local + " Fix the bug"},
 	}
 
 	for _, tt := range tests {
